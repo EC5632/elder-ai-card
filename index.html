@@ -135,17 +135,18 @@
       word-break: break-word;
     }
 
-    textarea {
+    input[type="text"], textarea {
       width: 100%;
-      min-height: 230px;
-      font-size: 19px;
+      font-size: 20px;
       line-height: 1.6;
       padding: 14px;
       border-radius: 14px;
       border: 2px solid var(--ink);
       background: #F8FAFC;
       color: var(--ink);
+      font-family: inherit;
     }
+    textarea { min-height: 250px; }
 
     .status {
       margin-top: 10px;
@@ -182,7 +183,7 @@
           <li><strong>16:9 橫幅</strong>：適合放 LINE 群組橫幅海報。</li>
           <li><strong>9:16 直式</strong>：適合手機滿版卡片，上下留白協調。</li>
           <li><strong>語音不中斷</strong>：長輩可慢慢講、停頓沒關係，說完再按一次「停止」；講錯可按「重說／清空」。</li>
-          <li><strong>字感微調</strong>：若想更秀氣或更醒目，可在 AI 聊天室再貼上「調整字體大小與留白，維持卡片美感」。</li>
+          <li><strong>署名小字</strong>：可打字或用語音輸入名字（字數不限），卡片最下方會自動加上「XXX 祝福您」。</li>
         </ul>
       </div>
     </div>
@@ -254,6 +255,25 @@
         </div>
         <div id="verseDisplay" class="voice-box">尚未語音輸入經文出處</div>
       </div>
+
+      <!-- 署名小字（字數不限，支援打字與語音） -->
+      <div style="margin-top:20px; padding-top:16px; border-top:2px dashed var(--border);">
+        <div style="margin-bottom:8px; color:var(--muted);">卡片最下方署名小字（XXX 祝福您，字數不限，可打字或用說的）：</div>
+        <input
+          type="text"
+          id="signerInput"
+          placeholder="輸入署名 XXX（例如：阿如、王小明、社區志工隊）"
+          oninput="onSignerInput(this.value)"
+        />
+        <div class="grid-2" style="margin-top:10px;">
+          <button id="btn-voice-signer" class="accent" onclick="startVoice('signer')">🎤 慢慢說署名</button>
+          <button onclick="speakSigner()">🔊 念署名確認</button>
+        </div>
+        <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button class="small-btn" onclick="clearVoice('signer')">🔄 重說／清空署名</button>
+          <div id="signerPreview" style="font-size:18px; color:var(--muted);">目前署名：未設定</div>
+        </div>
+      </div>
     </div>
 
     <!-- 5. 產出提示詞與一鍵複製 -->
@@ -303,10 +323,38 @@
       customText: '',
       mode: 'preset',
       verseRef: '',
-      listeningTarget: null,
+      signerText: '',
+      listeningTarget: null, // 'bless' | 'verse' | 'signer' | null
       recognition: null,
       manualStop: false
     };
+
+    function formatSignerLine() {
+      const s = (state.signerText || '').trim();
+      return s ? `${s} 祝福您` : '';
+    }
+
+    function updateSignerUI() {
+      const input = document.getElementById('signerInput');
+      if (input && input.value !== state.signerText) {
+        input.value = state.signerText;
+      }
+      const line = formatSignerLine();
+      document.getElementById('signerPreview').textContent = line
+        ? `目前署名小字：${line}`
+        : '目前署名：未設定';
+    }
+
+    function onSignerInput(val) {
+      state.signerText = val;
+      updateSignerUI();
+      buildPrompt();
+    }
+
+    function speakSigner() {
+      const line = formatSignerLine();
+      speakText(line || '目前還沒有設定署名');
+    }
 
     function setCategory(cat) {
       stopVoice('switch');
@@ -396,6 +444,10 @@
         : '9:16 直式卡片（適合手機滿版）';
 
       const typoRule = '字體大小適中且符合卡片比例與美感，留白協調、行距舒服、主次分明，避免過度巨大或擠滿畫面，深色清晰易讀。';
+      const signerLine = formatSignerLine();
+      const signerRule = signerLine
+        ? `\n署名小字：在卡片文字（祝福語或經文）最下方多加一行較小的繁體中文署名：「${signerLine}」（字數不限、與主文保持適當距離與美感）。`
+        : '';
 
       let prompt = '';
       if (state.category === 'verse') {
@@ -403,7 +455,7 @@
         prompt =
 `請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容（若為口語數字或簡稱請自動對應正確書卷章節），然後幫我生成一張${shapeDesc}的經文祝福卡。
 畫風與題材：${state.style}風格，主體為${state.subject}，色調溫潤雅緻，畫面留出適度乾淨區塊。
-排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}
+排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}${signerRule}
 限制：繁體中文、無錯字、無亂碼、無多餘英文或浮水印。`;
       } else {
         const text = state.mode === 'custom' && state.customText ? state.customText : state.presetText;
@@ -411,7 +463,7 @@
         prompt =
 `請幫我生成一張${shapeDesc}的${themeName}。
 畫風與題材：${state.style}風格，主體為${state.subject}，構圖自然平衡、呼吸感充足。
-排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}
+排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}${signerRule}
 限制：不裁切文字、無多餘雜字、無英文或浮水印。`;
       }
       document.getElementById('promptOutput').value = prompt;
@@ -442,7 +494,7 @@
     }
 
     function speakCurrentGuide() {
-      speakText('來，我們慢慢做。先挑個喜歡的圖跟畫風，想講什麼祝福或經文，直接對著麥克風說就好，停一下也沒關係。');
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟畫風，想講什麼祝福或經文，直接對著麥克風說就好，最後也可以說出署名。');
     }
 
     function stopVoice(reason = 'done') {
@@ -467,9 +519,12 @@
         state.mode = 'preset';
         document.getElementById('blessDisplay').textContent = '尚未語音輸入祝福語';
         renderPresetChips();
-      } else {
+      } else if (target === 'verse') {
         state.verseRef = '';
         document.getElementById('verseDisplay').textContent = '尚未語音輸入經文出處';
+      } else if (target === 'signer') {
+        state.signerText = '';
+        updateSignerUI();
       }
       buildPrompt();
     }
@@ -477,6 +532,7 @@
     function updateVoiceButtons() {
       const blessBtn = document.getElementById('btn-voice-bless');
       const verseBtn = document.getElementById('btn-voice-verse');
+      const signerBtn = document.getElementById('btn-voice-signer');
       if (blessBtn) {
         blessBtn.textContent = state.listeningTarget === 'bless' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說祝福的話';
         blessBtn.classList.toggle('active', state.listeningTarget === 'bless');
@@ -484,6 +540,10 @@
       if (verseBtn) {
         verseBtn.textContent = state.listeningTarget === 'verse' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說經文出處';
         verseBtn.classList.toggle('active', state.listeningTarget === 'verse');
+      }
+      if (signerBtn) {
+        signerBtn.textContent = state.listeningTarget === 'signer' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說署名';
+        signerBtn.classList.toggle('active', state.listeningTarget === 'signer');
       }
     }
 
@@ -496,7 +556,7 @@
 
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
-        alert('這台瀏覽器不支援語音辨識，請改用上方內建句子，或請志工協助。');
+        alert('這台瀏覽器不支援語音辨識，請改用打字或上方內建句子，或請志工協助。');
         return;
       }
 
@@ -534,18 +594,26 @@
               state.mode = 'custom';
               document.getElementById('blessDisplay').textContent = '您說的是：「' + state.customText + '」';
               renderPresetChips();
-            } else {
+            } else if (target === 'verse') {
               state.verseRef = (state.verseRef ? state.verseRef + ' ' : '') + finalChunk;
               state.mode = 'verse';
               document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
+            } else if (target === 'signer') {
+              state.signerText = (state.signerText ? state.signerText + '' : '') + finalChunk;
+              updateSignerUI();
             }
             buildPrompt();
           }
 
           if (interimChunk) {
-            const previewEl = document.getElementById(target === 'bless' ? 'blessDisplay' : 'verseDisplay');
-            const base = target === 'bless' ? state.customText : state.verseRef;
-            previewEl.textContent = (base ? base + ' ' : '') + '（聽寫中：' + interimChunk + '）';
+            if (target === 'signer') {
+              document.getElementById('signerPreview').textContent =
+                `聽寫中：${state.signerText}${interimChunk} 祝福您`;
+            } else {
+              const previewEl = document.getElementById(target === 'bless' ? 'blessDisplay' : 'verseDisplay');
+              const base = target === 'bless' ? state.customText : state.verseRef;
+              previewEl.textContent = (base ? base + ' ' : '') + '（聽寫中：' + interimChunk + '）';
+            }
           }
         };
 
@@ -599,6 +667,7 @@
     renderSubjectChips();
     renderStyleChips();
     renderPresetChips();
+    updateSignerUI();
     buildPrompt();
   </script>
 </body>
