@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 圖卡學堂｜長輩友善提示詞工坊</title>
+  <style>
+    :root {
+      --bg: #FAF8F2;
+      --card: #FFFFFF;
+      --ink: #1E293B;
+      --muted: #475569;
+      --primary: #1D4ED8;
+      --accent: #D97706;
+      --success: #15803D;
+      --border: #CBD5E1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 20px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .header {
+      background: var(--card);
+      border: 2px solid var(--ink);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .header h1 { margin: 0 0 6px; font-size: 28px; }
+    .header p { margin: 0; color: var(--muted); font-size: 20px; }
+
+    .section {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 540px) {
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    button {
+      min-height: 68px;
+      border-radius: 16px;
+      border: 2px solid var(--ink);
+      background: #F8FAFC;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 700;
+      padding: 12px 14px;
+      cursor: pointer;
+      width: 100%;
+    }
+    button.active {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+    button.accent {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: #92400E;
+    }
+    button.success {
+      background: var(--success);
+      color: #FFFFFF;
+      border-color: #14532D;
+    }
+    button.small-btn {
+      min-height: 48px;
+      font-size: 18px;
+      width: auto;
+      padding: 8px 14px;
+    }
+
+    .chip-list { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip {
+      min-height: 54px;
+      width: auto;
+      font-size: 20px;
+      padding: 10px 16px;
+      border-radius: 14px;
+    }
+
+    .ratio-preview-box {
+      margin-top: 12px;
+      background: #EEF2FF;
+      border: 2px dashed var(--primary);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      font-size: 18px;
+      color: var(--ink);
+    }
+    .ratio-bar {
+      margin: 8px auto;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .voice-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #FFFBEB;
+      border: 2px solid var(--accent);
+      font-size: 22px;
+      min-height: 64px;
+      word-break: break-word;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      font-size: 20px;
+      line-height: 1.6;
+      padding: 14px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: #F8FAFC;
+      color: var(--ink);
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--success);
+      min-height: 28px;
+    }
+
+    .cheat-sheet {
+      display: none;
+      background: #FEF3C7;
+      border: 2px solid #92400E;
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 12px;
+      font-size: 19px;
+    }
+    .cheat-sheet.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>AI 圖卡學堂（免打字版）</h1>
+      <p>點選或用說的產生提示詞 → 複製 → 貼到手機 Gemini 或 ChatGPT 生圖</p>
+      <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="small-btn accent" onclick="speakCurrentGuide()">🔊 聽語音說明</button>
+        <button class="small-btn" onclick="toggleCheat()">🤝 志工急救小抄</button>
+      </div>
+      <div id="cheatSheet" class="cheat-sheet">
+        <strong>志工小抄：</strong>
+        <ul>
+          <li><strong>19:6 橫幅</strong>：像布條，放 LINE 群組最顯眼。</li>
+          <li><strong>6:19 直式</strong>：像手機滿版賀卡，單獨傳給朋友好讀。</li>
+          <li><strong>沒聽到麥克風</strong>：請確認瀏覽器已允許麥克風權限（iOS 建議用 Safari、Android 用 Chrome）。</li>
+          <li><strong>字太小或有錯字</strong>：在 AI 聊天室再貼上「幫我把字放大一點、繁體中文寫清楚一點」。</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 1. 選主題 -->
+    <div class="section">
+      <div class="section-title">第 1 步：選圖卡主題</div>
+      <div class="grid-3">
+        <button id="cat-greeting" class="active" onclick="setCategory('greeting')">☀️ 早安圖</button>
+        <button id="cat-inspire" onclick="setCategory('inspire')">🌱 勵志圖</button>
+        <button id="cat-verse" onclick="setCategory('verse')">📖 經文卡</button>
+      </div>
+    </div>
+
+    <!-- 2. 選比例 -->
+    <div class="section">
+      <div class="section-title">第 2 步：選圖片比例</div>
+      <div class="grid-2">
+        <button id="ratio-19x6" class="active" onclick="setRatio('19:6')">橫幅 19:6<br><span style="font-size:16px;">群組橫幅</span></button>
+        <button id="ratio-6x19" onclick="setRatio('6:19')">直式 6:19<br><span style="font-size:16px;">手機長圖</span></button>
+      </div>
+      <div class="ratio-preview-box">
+        <div>目前比例示意（文字請置中留白）：</div>
+        <div id="ratioBar" class="ratio-bar" style="width: 100%; height: 48px;">19:6 超寬橫幅</div>
+      </div>
+    </div>
+
+    <!-- 3. 選文字 / 語音祝福 / 語音查經文 -->
+    <div class="section">
+      <div class="section-title">第 3 步：決定要寫什麼字</div>
+
+      <div id="presetBlock">
+        <div style="margin-bottom:8px; color:var(--muted);">固定問候／節慶語（點一下就選好）：</div>
+        <div class="chip-list" id="presetChips"></div>
+      </div>
+
+      <div id="blessBlock" style="margin-top:16px;">
+        <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話）：</div>
+        <div class="grid-2">
+          <button class="accent" onclick="start
