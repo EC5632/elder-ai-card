@@ -222,4 +222,221 @@
       <div id="blessBlock" style="margin-top:16px;">
         <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話）：</div>
         <div class="grid-2">
-          <button class="accent" onclick="start
+          <button class="accent" onclick="startVoice('bless')">🎤 說出祝福的話</button>
+          <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
+        </div>
+        <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
+      </div>
+
+      <div id="verseBlock" style="display:none; margin-top:16px;">
+        <div style="margin-bottom:8px; color:var(--muted);">說出經文出處（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
+        <div class="grid-2">
+          <button class="accent" onclick="startVoice('verse')">🎤 說出經文出處</button>
+          <button onclick="speakText(state.verseRef || '尚未說出經文出處')">🔊 念出處確認</button>
+        </div>
+        <div id="verseDisplay" class="voice-box">尚未語音輸入經文出處</div>
+      </div>
+    </div>
+
+    <!-- 4. 產出提示詞與一鍵複製 -->
+    <div class="section">
+      <div class="section-title">第 4 步：複製並貼到 AI 生圖</div>
+      <textarea id="promptOutput" readonly></textarea>
+      <div class="grid-2" style="margin-top:12px;">
+        <button class="success" id="copyBtn" onclick="copyPrompt()">📋 一鍵複製提示詞</button>
+        <button class="active" onclick="openAiChoices()">🚀 打開 Gemini / ChatGPT</button>
+      </div>
+      <div id="statusMsg" class="status"></div>
+      <div id="aiLinks" style="display:none; margin-top:12px; gap:10px;" class="grid-2">
+        <a href="https://gemini.google.com/" target="_blank" rel="noopener" style="text-decoration:none;">
+          <button type="button">開啟 Gemini</button>
+        </a>
+        <a href="https://chatgpt.com/" target="_blank" rel="noopener" style="text-decoration:none;">
+          <button type="button">開啟 ChatGPT</button>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = {
+      greeting: [
+        '早安！祝福您今天平安喜樂、順心如意。',
+        '早安好友，多喝溫水，笑口常開！',
+        '祝您新春快樂、闔家平安！',
+        '中秋佳節愉快，月圓人團圓！'
+      ],
+      inspire: [
+        '慢慢來，每一步都算數，今天也為自己加油！',
+        '心情好，一切都好；把煩惱放下，把快樂留下。',
+        '您比想像中更堅強，今天也要好好照顧自己。'
+      ],
+      verse: [
+        '箴言 3 章 5 節',
+        '詩篇 23 篇 1 節',
+        '箴言 17 章 22 節'
+      ]
+    };
+
+    const state = {
+      category: 'greeting',
+      ratio: '19:6',
+      presetText: PRESETS.greeting[0],
+      customText: '',
+      mode: 'preset', // 'preset' | 'custom' | 'verse'
+      verseRef: '箴言 3 章 5 節'
+    };
+
+    function setCategory(cat) {
+      state.category = cat;
+      ['greeting', 'inspire', 'verse'].forEach(k => {
+        document.getElementById('cat-' + k).classList.toggle('active', k === cat);
+      });
+      state.presetText = PRESETS[cat][0];
+      state.mode = (cat === 'verse') ? 'verse' : 'preset';
+      document.getElementById('verseBlock').style.display = (cat === 'verse') ? 'block' : 'none';
+      renderChips();
+      buildPrompt();
+    }
+
+    function setRatio(ratio) {
+      state.ratio = ratio;
+      document.getElementById('ratio-19x6').classList.toggle('active', ratio === '19:6');
+      document.getElementById('ratio-6x19').classList.toggle('active', ratio === '6:19');
+      const bar = document.getElementById('ratioBar');
+      if (ratio === '19:6') {
+        bar.style.width = '100%';
+        bar.style.height = '48px';
+        bar.textContent = '19:6 超寬橫幅';
+      } else {
+        bar.style.width = '92px';
+        bar.style.height = '180px';
+        bar.textContent = '6:19 直式';
+      }
+      buildPrompt();
+    }
+
+    function renderChips() {
+      const container = document.getElementById('presetChips');
+      container.innerHTML = '';
+      PRESETS[state.category].forEach(text => {
+        const btn = document.createElement('button');
+        btn.className = 'chip' + (state.mode !== 'custom' && state.presetText === text ? ' active' : '');
+        btn.textContent = text;
+        btn.onclick = () => {
+          if (state.category === 'verse') {
+            state.verseRef = text;
+            state.mode = 'verse';
+            document.getElementById('verseDisplay').textContent = '已選經文出處：' + text;
+          } else {
+            state.presetText = text;
+            state.mode = 'preset';
+          }
+          renderChips();
+          buildPrompt();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function buildPrompt() {
+      const isHorizontal = state.ratio === '19:6';
+      const shapeDesc = isHorizontal
+        ? '比例 19:6 的超寬橫幅（適合 LINE 群組）'
+        : '比例 6:19 的直式長圖（適合手機滿版賀卡）';
+
+      let prompt = '';
+      if (state.category === 'verse') {
+        const ref = state.verseRef || '箴言 3 章 5 節';
+        prompt =
+`請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容，然後幫我生成一張${shapeDesc}的經文祝福卡。
+風格：寧靜溫暖的水彩插畫，搭配柔和晨光與花卉，畫面正中央保留大面積乾淨淺色底色。
+內容：將查到的「${ref}」經文完整寫在畫面正中央，下方用較小字標註「${ref}」。
+要求：繁體中文、字體超大且清晰、與背景對比強烈，不要有錯字、亂碼、英文或浮水印。`;
+      } else {
+        const text = state.mode === 'custom' && state.customText ? state.customText : state.presetText;
+        const themeName = state.category === 'greeting' ? '早安祝福圖' : '勵志打氣卡';
+        const styleDesc = state.category === 'greeting'
+          ? '柔和溫暖的水彩插畫，早晨陽光、向日葵與小鳥，四周留白'
+          : '明亮充滿希望的水彩風景，山巒、雲彩與大樹，畫面中央乾淨留白';
+        prompt =
+`請幫我生成一張${shapeDesc}的${themeName}。
+風格：${styleDesc}。
+文字：請在畫面正中央用超大、粗體、深色的繁體中文寫上：「${text}」。
+要求：文字置中不裁切、對比清楚方便長輩閱讀，不要有其他多餘文字、英文或浮水印。`;
+      }
+      document.getElementById('promptOutput').value = prompt;
+    }
+
+    function startVoice(target) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('這台手機瀏覽器不支援語音辨識，請改用上方內建選項，或請志工協助。');
+        return;
+      }
+      const rec = new SpeechRecognition();
+      rec.lang = 'zh-TW';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      setStatus('🎤 正在聽您說話，請清楚念出來...');
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.trim();
+        if (target === 'bless') {
+          state.customText = transcript;
+          state.mode = 'custom';
+          document.getElementById('blessDisplay').textContent = '您說的是：「' + transcript + '」';
+        } else {
+          state.verseRef = transcript;
+          state.mode = 'verse';
+          document.getElementById('verseDisplay').textContent = '您說的出處：' + transcript;
+        }
+        renderChips();
+        buildPrompt();
+        setStatus('✅ 已填入語音內容！');
+        speakText('已幫您填好：' + transcript);
+      };
+      rec.onerror = () => {
+        setStatus('⚠️ 沒有聽清楚，請再按一次麥克風試試看。');
+      };
+      rec.start();
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-TW';
+      u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    }
+
+    function speakCurrentGuide() {
+      speakText('請先選主題和比例，再點句子，或按麥克風用說的。完成後按一鍵複製，再到 Gemini 或 ChatGPT 貼上。');
+    }
+
+    function copyPrompt() {
+      const ta = document.getElementById('promptOutput');
+      ta.select();
+      navigator.clipboard?.writeText(ta.value).catch(() => document.execCommand('copy'));
+      setStatus('✅ 複製好了！請打開 Gemini 或 ChatGPT，在輸入框按一下再貼上。');
+    }
+
+    function openAiChoices() {
+      const box = document.getElementById('aiLinks');
+      box.style.display = box.style.display === 'none' ? 'grid' : 'none';
+    }
+
+    function toggleCheat() {
+      document.getElementById('cheatSheet').classList.toggle('show');
+    }
+
+    function setStatus(msg) {
+      document.getElementById('statusMsg').textContent = msg;
+    }
+
+    renderChips();
+    buildPrompt();
+  </script>
+</body>
+</html>
