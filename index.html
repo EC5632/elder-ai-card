@@ -213,11 +213,11 @@
 
     <!-- 3. 選圖片題材與風格 -->
     <div class="section">
-      <div class="section-title">第 3 步：選圖片題材與畫風</div>
+      <div class="section-title">第 3 步：選圖片題材與風格</div>
       <div style="margin-bottom:8px; color:var(--muted);">圖片題材（點一下）：</div>
       <div class="chip-list" id="subjectChips" style="margin-bottom:14px;"></div>
 
-      <div style="margin-bottom:8px; color:var(--muted);">繪畫風格（點一下）：</div>
+      <div style="margin-bottom:8px; color:var(--muted);">圖片風格（點一下）：</div>
       <div class="chip-list" id="styleChips"></div>
     </div>
 
@@ -298,7 +298,7 @@
 
   <script>
     const SUBJECTS = ['花草', '風景', '鳥', '魚', '泡茶', '咖啡'];
-    const STYLES = ['水墨畫', '水彩', '色鉛筆', '油畫', '手繪'];
+    const STYLES = ['水墨畫', '水彩', '色鉛筆', '油畫', '手繪', '專業照片'];
 
     const PRESETS = {
       greeting: [
@@ -443,7 +443,11 @@
         ? '16:9 橫幅卡片（適合 LINE 群組）'
         : '9:16 直式卡片（適合手機滿版）';
 
-      const typoRule = '字體大小適中且符合卡片比例與美感，留白協調、行距舒服、主次分明，避免過度巨大或擠滿畫面，深色清晰易讀。';
+      const styleDesc = state.style === '專業照片'
+        ? `專業實景攝影照片風格，主體為「${state.subject}」，具有豐富真實的場景感與環境氛圍、自然柔和光影與淺景深層次，構圖留出乾淨明亮且適合放文字的區域`
+        : `${state.style}風格，主體為${state.subject}，色調溫潤雅緻、構圖自然平衡、呼吸感充足，畫面留出適度乾淨區塊`;
+
+      const typoRule = '字體大小適中且符合卡片比例與美感，留白協調、行距舒服、主次分明，避免過度巨大或擠滿畫面，文字與背景對比清晰易讀。';
       const signerLine = formatSignerLine();
       const signerRule = signerLine
         ? `\n署名小字：在卡片文字（祝福語或經文）最下方多加一行較小的繁體中文署名：「${signerLine}」（字數不限、與主文保持適當距離與美感）。`
@@ -454,7 +458,7 @@
         const ref = state.verseRef || '（請先語音說出經文出處）';
         prompt =
 `請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容（若為口語數字或簡稱請自動對應正確書卷章節），然後幫我生成一張${shapeDesc}的經文祝福卡。
-畫風與題材：${state.style}風格，主體為${state.subject}，色調溫潤雅緻，畫面留出適度乾淨區塊。
+畫風與題材：${styleDesc}。
 排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}${signerRule}
 限制：繁體中文、無錯字、無亂碼、無多餘英文或浮水印。`;
       } else {
@@ -462,7 +466,7 @@
         const themeName = state.category === 'greeting' ? '早安祝福卡' : '勵志打氣卡';
         prompt =
 `請幫我生成一張${shapeDesc}的${themeName}。
-畫風與題材：${state.style}風格，主體為${state.subject}，構圖自然平衡、呼吸感充足。
+畫風與題材：${styleDesc}。
 排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}${signerRule}
 限制：不裁切文字、無多餘雜字、無英文或浮水印。`;
       }
@@ -494,7 +498,7 @@
     }
 
     function speakCurrentGuide() {
-      speakText('來，我們慢慢做。先挑個喜歡的圖跟畫風，想講什麼祝福或經文，直接對著麥克風說就好，最後也可以說出署名。');
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，想講什麼祝福或經文，直接對著麥克風說就好，最後也可以說出署名。');
     }
 
     function stopVoice(reason = 'done') {
