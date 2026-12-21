@@ -224,25 +224,27 @@
     <div class="section">
       <div class="section-title">第 4 步：決定要寫什麼字</div>
 
-      <div id="presetBlock">
-        <div style="margin-bottom:8px; color:var(--muted);">固定問候／節慶語（點一下就選好）：</div>
-        <div class="chip-list" id="presetChips"></div>
+      <div id="nonVerseBlock">
+        <div id="presetBlock">
+          <div style="margin-bottom:8px; color:var(--muted);">固定問候／節慶語（點一下就選好）：</div>
+          <div class="chip-list" id="presetChips"></div>
+        </div>
+
+        <div id="blessBlock" style="margin-top:16px;">
+          <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話，可停頓慢慢講）：</div>
+          <div class="grid-2">
+            <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 慢慢說祝福的話</button>
+            <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
+          </div>
+          <div style="margin-top:10px;">
+            <button class="small-btn" onclick="clearVoice('bless')">🔄 重說／清空祝福</button>
+          </div>
+          <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
+        </div>
       </div>
 
-      <div id="blessBlock" style="margin-top:16px;">
-        <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話，可停頓慢慢講）：</div>
-        <div class="grid-2">
-          <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 慢慢說祝福的話</button>
-          <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
-        </div>
-        <div style="margin-top:10px;">
-          <button class="small-btn" onclick="clearVoice('bless')">🔄 重說／清空祝福</button>
-        </div>
-        <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
-      </div>
-
-      <div id="verseBlock" style="display:none; margin-top:16px;">
-        <div style="margin-bottom:8px; color:var(--muted);">說出經文出處（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
+      <div id="verseBlock" style="display:none;">
+        <div style="margin-bottom:8px; color:var(--muted);">直接說出經文出處就好（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
         <div class="grid-2">
           <button id="btn-voice-verse" class="accent" onclick="startVoice('verse')">🎤 慢慢說經文出處</button>
           <button onclick="speakText(state.verseRef || '尚未說出經文出處')">🔊 念出處確認</button>
@@ -289,11 +291,6 @@
         '慢慢來，每一步都算數，今天也為自己加油！',
         '心情好，一切都好；把煩惱放下，把快樂留下。',
         '您比想像中更堅強，今天也要好好照顧自己。'
-      ],
-      verse: [
-        '箴言 3 章 5 節',
-        '詩篇 23 篇 1 節',
-        '箴言 17 章 22 節'
       ]
     };
 
@@ -305,7 +302,7 @@
       presetText: PRESETS.greeting[0],
       customText: '',
       mode: 'preset',
-      verseRef: '箴言 3 章 5 節',
+      verseRef: '',
       listeningTarget: null,
       recognition: null,
       manualStop: false
@@ -317,10 +314,18 @@
       ['greeting', 'inspire', 'verse'].forEach(k => {
         document.getElementById('cat-' + k).classList.toggle('active', k === cat);
       });
-      state.presetText = PRESETS[cat][0];
-      state.mode = (cat === 'verse') ? 'verse' : 'preset';
-      document.getElementById('verseBlock').style.display = (cat === 'verse') ? 'block' : 'none';
-      renderPresetChips();
+
+      const isVerse = cat === 'verse';
+      document.getElementById('nonVerseBlock').style.display = isVerse ? 'none' : 'block';
+      document.getElementById('verseBlock').style.display = isVerse ? 'block' : 'none';
+
+      if (isVerse) {
+        state.mode = 'verse';
+      } else {
+        state.presetText = PRESETS[cat][0];
+        state.mode = state.customText ? 'custom' : 'preset';
+        renderPresetChips();
+      }
       buildPrompt();
     }
 
@@ -370,19 +375,14 @@
     }
 
     function renderPresetChips() {
+      const list = PRESETS[state.category] || [];
       renderChips(
         'presetChips',
-        PRESETS[state.category],
+        list,
         text => state.mode !== 'custom' && state.presetText === text,
         text => {
-          if (state.category === 'verse') {
-            state.verseRef = text;
-            state.mode = 'verse';
-            document.getElementById('verseDisplay').textContent = '已選經文出處：' + text;
-          } else {
-            state.presetText = text;
-            state.mode = 'preset';
-          }
+          state.presetText = text;
+          state.mode = 'preset';
           renderPresetChips();
           buildPrompt();
         }
@@ -399,7 +399,7 @@
 
       let prompt = '';
       if (state.category === 'verse') {
-        const ref = state.verseRef || '箴言 3 章 5 節';
+        const ref = state.verseRef || '（請先語音說出經文出處）';
         prompt =
 `請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容（若為口語數字或簡稱請自動對應正確書卷章節），然後幫我生成一張${shapeDesc}的經文祝福卡。
 畫風與題材：${state.style}風格，主體為${state.subject}，色調溫潤雅緻，畫面留出適度乾淨區塊。
@@ -442,7 +442,7 @@
     }
 
     function speakCurrentGuide() {
-      speakText('來，我們慢慢做。先挑個喜歡的圖跟畫風，想講什麼祝福，直接對著麥克風說就好，停一下也沒關係。');
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟畫風，想講什麼祝福或經文，直接對著麥克風說就好，停一下也沒關係。');
     }
 
     function stopVoice(reason = 'done') {
@@ -454,7 +454,7 @@
       }
       updateVoiceButtons();
       if (reason === 'done') {
-        setStatus('✅ 錄好囉！可以按「念給我聽」檢查，或直接複製提示詞。');
+        setStatus('✅ 錄好囉！可以按「念出處確認」檢查，或直接複製提示詞。');
       } else if (reason === 'cleared') {
         setStatus('已清空，想好再按麥克風說一次。');
       }
@@ -466,11 +466,11 @@
         state.customText = '';
         state.mode = 'preset';
         document.getElementById('blessDisplay').textContent = '尚未語音輸入祝福語';
+        renderPresetChips();
       } else {
         state.verseRef = '';
         document.getElementById('verseDisplay').textContent = '尚未語音輸入經文出處';
       }
-      renderPresetChips();
       buildPrompt();
     }
 
@@ -533,12 +533,12 @@
               state.customText = (state.customText ? state.customText + '，' : '') + finalChunk;
               state.mode = 'custom';
               document.getElementById('blessDisplay').textContent = '您說的是：「' + state.customText + '」';
+              renderPresetChips();
             } else {
-              state.verseRef = finalChunk;
+              state.verseRef = (state.verseRef ? state.verseRef + ' ' : '') + finalChunk;
               state.mode = 'verse';
               document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
             }
-            renderPresetChips();
             buildPrompt();
           }
 
