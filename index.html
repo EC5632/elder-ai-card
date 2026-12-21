@@ -61,12 +61,12 @@
     }
 
     button {
-      min-height: 68px;
+      min-height: 64px;
       border-radius: 16px;
       border: 2px solid var(--ink);
       background: #F8FAFC;
       color: var(--ink);
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 700;
       padding: 12px 14px;
       cursor: pointer;
@@ -96,9 +96,9 @@
 
     .chip-list { display: flex; flex-wrap: wrap; gap: 10px; }
     .chip {
-      min-height: 54px;
+      min-height: 52px;
       width: auto;
-      font-size: 20px;
+      font-size: 19px;
       padding: 10px 16px;
       border-radius: 14px;
     }
@@ -117,7 +117,7 @@
       margin: 8px auto;
       background: var(--primary);
       color: #fff;
-      border-radius: 8px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -130,15 +130,15 @@
       border-radius: 14px;
       background: #FFFBEB;
       border: 2px solid var(--accent);
-      font-size: 22px;
-      min-height: 64px;
+      font-size: 21px;
+      min-height: 62px;
       word-break: break-word;
     }
 
     textarea {
       width: 100%;
-      min-height: 220px;
-      font-size: 20px;
+      min-height: 230px;
+      font-size: 19px;
       line-height: 1.6;
       padding: 14px;
       border-radius: 14px;
@@ -179,10 +179,10 @@
       <div id="cheatSheet" class="cheat-sheet">
         <strong>志工小抄：</strong>
         <ul>
-          <li><strong>19:6 橫幅</strong>：像布條，放 LINE 群組最顯眼。</li>
-          <li><strong>6:19 直式</strong>：像手機滿版賀卡，單獨傳給朋友好讀。</li>
-          <li><strong>沒聽到麥克風</strong>：請確認瀏覽器已允許麥克風權限（iOS 建議用 Safari、Android 用 Chrome）。</li>
-          <li><strong>字太小或有錯字</strong>：在 AI 聊天室再貼上「幫我把字放大一點、繁體中文寫清楚一點」。</li>
+          <li><strong>16:9 橫幅</strong>：適合放 LINE 群組橫幅海報。</li>
+          <li><strong>9:16 直式</strong>：適合手機滿版卡片，上下留白協調。</li>
+          <li><strong>語音不中斷</strong>：長輩可慢慢講、停頓沒關係，說完再按一次「停止」；講錯可按「重說／清空」。</li>
+          <li><strong>字感微調</strong>：若想更秀氣或更醒目，可在 AI 聊天室再貼上「調整字體大小與留白，維持卡片美感」。</li>
         </ul>
       </div>
     </div>
@@ -201,18 +201,28 @@
     <div class="section">
       <div class="section-title">第 2 步：選圖片比例</div>
       <div class="grid-2">
-        <button id="ratio-19x6" class="active" onclick="setRatio('19:6')">橫幅 19:6<br><span style="font-size:16px;">群組橫幅</span></button>
-        <button id="ratio-6x19" onclick="setRatio('6:19')">直式 6:19<br><span style="font-size:16px;">手機長圖</span></button>
+        <button id="ratio-16x9" class="active" onclick="setRatio('16:9')">橫幅 16:9<br><span style="font-size:16px;">群組橫幅</span></button>
+        <button id="ratio-9x16" onclick="setRatio('9:16')">直式 9:16<br><span style="font-size:16px;">手機卡片</span></button>
       </div>
       <div class="ratio-preview-box">
-        <div>目前比例示意（文字請置中留白）：</div>
-        <div id="ratioBar" class="ratio-bar" style="width: 100%; height: 48px;">19:6 超寬橫幅</div>
+        <div>目前比例示意（文字與留白協調）：</div>
+        <div id="ratioBar" class="ratio-bar" style="width: 100%; height: 84px;">16:9 橫幅卡片</div>
       </div>
     </div>
 
-    <!-- 3. 選文字 / 語音祝福 / 語音查經文 -->
+    <!-- 3. 選圖片題材與風格 -->
     <div class="section">
-      <div class="section-title">第 3 步：決定要寫什麼字</div>
+      <div class="section-title">第 3 步：選圖片題材與畫風</div>
+      <div style="margin-bottom:8px; color:var(--muted);">圖片題材（點一下）：</div>
+      <div class="chip-list" id="subjectChips" style="margin-bottom:14px;"></div>
+
+      <div style="margin-bottom:8px; color:var(--muted);">繪畫風格（點一下）：</div>
+      <div class="chip-list" id="styleChips"></div>
+    </div>
+
+    <!-- 4. 選文字 / 語音祝福 / 語音查經文 -->
+    <div class="section">
+      <div class="section-title">第 4 步：決定要寫什麼字</div>
 
       <div id="presetBlock">
         <div style="margin-bottom:8px; color:var(--muted);">固定問候／節慶語（點一下就選好）：</div>
@@ -220,10 +230,13 @@
       </div>
 
       <div id="blessBlock" style="margin-top:16px;">
-        <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話）：</div>
+        <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話，可停頓慢慢講）：</div>
         <div class="grid-2">
-          <button class="accent" onclick="startVoice('bless')">🎤 說出祝福的話</button>
+          <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 慢慢說祝福的話</button>
           <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="small-btn" onclick="clearVoice('bless')">🔄 重說／清空祝福</button>
         </div>
         <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
       </div>
@@ -231,16 +244,19 @@
       <div id="verseBlock" style="display:none; margin-top:16px;">
         <div style="margin-bottom:8px; color:var(--muted);">說出經文出處（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
         <div class="grid-2">
-          <button class="accent" onclick="startVoice('verse')">🎤 說出經文出處</button>
+          <button id="btn-voice-verse" class="accent" onclick="startVoice('verse')">🎤 慢慢說經文出處</button>
           <button onclick="speakText(state.verseRef || '尚未說出經文出處')">🔊 念出處確認</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="small-btn" onclick="clearVoice('verse')">🔄 重說／清空出處</button>
         </div>
         <div id="verseDisplay" class="voice-box">尚未語音輸入經文出處</div>
       </div>
     </div>
 
-    <!-- 4. 產出提示詞與一鍵複製 -->
+    <!-- 5. 產出提示詞與一鍵複製 -->
     <div class="section">
-      <div class="section-title">第 4 步：複製並貼到 AI 生圖</div>
+      <div class="section-title">第 5 步：複製並貼到 AI 生圖</div>
       <textarea id="promptOutput" readonly></textarea>
       <div class="grid-2" style="margin-top:12px;">
         <button class="success" id="copyBtn" onclick="copyPrompt()">📋 一鍵複製提示詞</button>
@@ -259,6 +275,9 @@
   </div>
 
   <script>
+    const SUBJECTS = ['花草', '風景', '鳥', '魚', '泡茶', '咖啡'];
+    const STYLES = ['水墨畫', '水彩', '色鉛筆', '油畫', '手繪'];
+
     const PRESETS = {
       greeting: [
         '早安！祝福您今天平安喜樂、順心如意。',
@@ -280,14 +299,20 @@
 
     const state = {
       category: 'greeting',
-      ratio: '19:6',
+      ratio: '16:9',
+      subject: SUBJECTS[0],
+      style: STYLES[1],
       presetText: PRESETS.greeting[0],
       customText: '',
-      mode: 'preset', // 'preset' | 'custom' | 'verse'
-      verseRef: '箴言 3 章 5 節'
+      mode: 'preset',
+      verseRef: '箴言 3 章 5 節',
+      listeningTarget: null,
+      recognition: null,
+      manualStop: false
     };
 
     function setCategory(cat) {
+      stopVoice('switch');
       state.category = cat;
       ['greeting', 'inspire', 'verse'].forEach(k => {
         document.getElementById('cat-' + k).classList.toggle('active', k === cat);
@@ -295,35 +320,61 @@
       state.presetText = PRESETS[cat][0];
       state.mode = (cat === 'verse') ? 'verse' : 'preset';
       document.getElementById('verseBlock').style.display = (cat === 'verse') ? 'block' : 'none';
-      renderChips();
+      renderPresetChips();
       buildPrompt();
     }
 
     function setRatio(ratio) {
       state.ratio = ratio;
-      document.getElementById('ratio-19x6').classList.toggle('active', ratio === '19:6');
-      document.getElementById('ratio-6x19').classList.toggle('active', ratio === '6:19');
+      document.getElementById('ratio-16x9').classList.toggle('active', ratio === '16:9');
+      document.getElementById('ratio-9x16').classList.toggle('active', ratio === '9:16');
       const bar = document.getElementById('ratioBar');
-      if (ratio === '19:6') {
+      if (ratio === '16:9') {
         bar.style.width = '100%';
-        bar.style.height = '48px';
-        bar.textContent = '19:6 超寬橫幅';
+        bar.style.height = '84px';
+        bar.textContent = '16:9 橫幅卡片';
       } else {
-        bar.style.width = '92px';
-        bar.style.height = '180px';
-        bar.textContent = '6:19 直式';
+        bar.style.width = '126px';
+        bar.style.height = '224px';
+        bar.textContent = '9:16 直式卡片';
       }
       buildPrompt();
     }
 
-    function renderChips() {
-      const container = document.getElementById('presetChips');
+    function renderChips(containerId, items, getActive, onSelect) {
+      const container = document.getElementById(containerId);
       container.innerHTML = '';
-      PRESETS[state.category].forEach(text => {
+      items.forEach(item => {
         const btn = document.createElement('button');
-        btn.className = 'chip' + (state.mode !== 'custom' && state.presetText === text ? ' active' : '');
-        btn.textContent = text;
-        btn.onclick = () => {
+        btn.className = 'chip' + (getActive(item) ? ' active' : '');
+        btn.textContent = item;
+        btn.onclick = () => onSelect(item);
+        container.appendChild(btn);
+      });
+    }
+
+    function renderSubjectChips() {
+      renderChips('subjectChips', SUBJECTS, s => state.subject === s, s => {
+        state.subject = s;
+        renderSubjectChips();
+        buildPrompt();
+      });
+    }
+
+    function renderStyleChips() {
+      renderChips('styleChips', STYLES, st => state.style === st, st => {
+        state.style = st;
+        renderStyleChips();
+        buildPrompt();
+      });
+    }
+
+    function renderPresetChips() {
+      renderChips(
+        'presetChips',
+        PRESETS[state.category],
+        text => state.mode !== 'custom' && state.presetText === text,
+        text => {
           if (state.category === 'verse') {
             state.verseRef = text;
             state.mode = 'verse';
@@ -332,87 +383,197 @@
             state.presetText = text;
             state.mode = 'preset';
           }
-          renderChips();
+          renderPresetChips();
           buildPrompt();
-        };
-        container.appendChild(btn);
-      });
+        }
+      );
     }
 
     function buildPrompt() {
-      const isHorizontal = state.ratio === '19:6';
+      const isHorizontal = state.ratio === '16:9';
       const shapeDesc = isHorizontal
-        ? '比例 19:6 的超寬橫幅（適合 LINE 群組）'
-        : '比例 6:19 的直式長圖（適合手機滿版賀卡）';
+        ? '16:9 橫幅卡片（適合 LINE 群組）'
+        : '9:16 直式卡片（適合手機滿版）';
+
+      const typoRule = '字體大小適中且符合卡片比例與美感，留白協調、行距舒服、主次分明，避免過度巨大或擠滿畫面，深色清晰易讀。';
 
       let prompt = '';
       if (state.category === 'verse') {
         const ref = state.verseRef || '箴言 3 章 5 節';
         prompt =
-`請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容，然後幫我生成一張${shapeDesc}的經文祝福卡。
-風格：寧靜溫暖的水彩插畫，搭配柔和晨光與花卉，畫面正中央保留大面積乾淨淺色底色。
-內容：將查到的「${ref}」經文完整寫在畫面正中央，下方用較小字標註「${ref}」。
-要求：繁體中文、字體超大且清晰、與背景對比強烈，不要有錯字、亂碼、英文或浮水印。`;
+`請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容（若為口語數字或簡稱請自動對應正確書卷章節），然後幫我生成一張${shapeDesc}的經文祝福卡。
+畫風與題材：${state.style}風格，主體為${state.subject}，色調溫潤雅緻，畫面留出適度乾淨區塊。
+排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}
+限制：繁體中文、無錯字、無亂碼、無多餘英文或浮水印。`;
       } else {
         const text = state.mode === 'custom' && state.customText ? state.customText : state.presetText;
-        const themeName = state.category === 'greeting' ? '早安祝福圖' : '勵志打氣卡';
-        const styleDesc = state.category === 'greeting'
-          ? '柔和溫暖的水彩插畫，早晨陽光、向日葵與小鳥，四周留白'
-          : '明亮充滿希望的水彩風景，山巒、雲彩與大樹，畫面中央乾淨留白';
+        const themeName = state.category === 'greeting' ? '早安祝福卡' : '勵志打氣卡';
         prompt =
 `請幫我生成一張${shapeDesc}的${themeName}。
-風格：${styleDesc}。
-文字：請在畫面正中央用超大、粗體、深色的繁體中文寫上：「${text}」。
-要求：文字置中不裁切、對比清楚方便長輩閱讀，不要有其他多餘文字、英文或浮水印。`;
+畫風與題材：${state.style}風格，主體為${state.subject}，構圖自然平衡、呼吸感充足。
+排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}
+限制：不裁切文字、無多餘雜字、無英文或浮水印。`;
       }
       document.getElementById('promptOutput').value = prompt;
     }
 
-    function startVoice(target) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        alert('這台手機瀏覽器不支援語音辨識，請改用上方內建選項，或請志工協助。');
-        return;
-      }
-      const rec = new SpeechRecognition();
-      rec.lang = 'zh-TW';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-
-      setStatus('🎤 正在聽您說話，請清楚念出來...');
-      rec.onresult = (event) => {
-        const transcript = event.results[0][0].transcript.trim();
-        if (target === 'bless') {
-          state.customText = transcript;
-          state.mode = 'custom';
-          document.getElementById('blessDisplay').textContent = '您說的是：「' + transcript + '」';
-        } else {
-          state.verseRef = transcript;
-          state.mode = 'verse';
-          document.getElementById('verseDisplay').textContent = '您說的出處：' + transcript;
-        }
-        renderChips();
-        buildPrompt();
-        setStatus('✅ 已填入語音內容！');
-        speakText('已幫您填好：' + transcript);
-      };
-      rec.onerror = () => {
-        setStatus('⚠️ 沒有聽清楚，請再按一次麥克風試試看。');
-      };
-      rec.start();
+    function pickNaturalVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const zhVoices = voices.filter(v => /zh[-_]TW/i.test(v.lang));
+      if (!zhVoices.length) return null;
+      const preferred = zhVoices.find(v => /natural|online|premium|enhanced|hsiao|yu-shu/i.test(v.name));
+      return preferred || zhVoices[0];
     }
 
-    function speakText(text) {
-      if (!('speechSynthesis' in window)) return;
+    function speakText(text, { natural = true } = {}) {
+      if (!('speechSynthesis' in window) || !text) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+      const spoken = natural
+        ? text.replace(/！/g, '，').replace(/。/g, '。 ').replace(/；/g, '，')
+        : text;
+      const u = new SpeechSynthesisUtterance(spoken);
+      const voice = pickNaturalVoice();
+      if (voice) u.voice = voice;
       u.lang = 'zh-TW';
-      u.rate = 0.9;
+      u.rate = 0.96;
+      u.pitch = 1.02;
       window.speechSynthesis.speak(u);
     }
 
     function speakCurrentGuide() {
-      speakText('請先選主題和比例，再點句子，或按麥克風用說的。完成後按一鍵複製，再到 Gemini 或 ChatGPT 貼上。');
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟畫風，想講什麼祝福，直接對著麥克風說就好，停一下也沒關係。');
+    }
+
+    function stopVoice(reason = 'done') {
+      state.manualStop = true;
+      state.listeningTarget = null;
+      if (state.recognition) {
+        try { state.recognition.stop(); } catch (_) {}
+        state.recognition = null;
+      }
+      updateVoiceButtons();
+      if (reason === 'done') {
+        setStatus('✅ 錄好囉！可以按「念給我聽」檢查，或直接複製提示詞。');
+      } else if (reason === 'cleared') {
+        setStatus('已清空，想好再按麥克風說一次。');
+      }
+    }
+
+    function clearVoice(target) {
+      stopVoice('cleared');
+      if (target === 'bless') {
+        state.customText = '';
+        state.mode = 'preset';
+        document.getElementById('blessDisplay').textContent = '尚未語音輸入祝福語';
+      } else {
+        state.verseRef = '';
+        document.getElementById('verseDisplay').textContent = '尚未語音輸入經文出處';
+      }
+      renderPresetChips();
+      buildPrompt();
+    }
+
+    function updateVoiceButtons() {
+      const blessBtn = document.getElementById('btn-voice-bless');
+      const verseBtn = document.getElementById('btn-voice-verse');
+      if (blessBtn) {
+        blessBtn.textContent = state.listeningTarget === 'bless' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說祝福的話';
+        blessBtn.classList.toggle('active', state.listeningTarget === 'bless');
+      }
+      if (verseBtn) {
+        verseBtn.textContent = state.listeningTarget === 'verse' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說經文出處';
+        verseBtn.classList.toggle('active', state.listeningTarget === 'verse');
+      }
+    }
+
+    function startVoice(target) {
+      if (state.listeningTarget === target) {
+        stopVoice('done');
+        return;
+      }
+      stopVoice('switch');
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('這台瀏覽器不支援語音辨識，請改用上方內建句子，或請志工協助。');
+        return;
+      }
+
+      state.listeningTarget = target;
+      state.manualStop = false;
+      updateVoiceButtons();
+      setStatus('🟢 正在聽您慢慢說…停頓不會中斷，說完再按一次停止。');
+
+      const createAndStart = () => {
+        if (state.manualStop || state.listeningTarget !== target) return;
+        const rec = new SpeechRecognition();
+        rec.lang = 'zh-TW';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        let committedInSession = '';
+
+        rec.onresult = (event) => {
+          let finalChunk = '';
+          let interimChunk = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const txt = event.results[i][0].transcript.trim();
+            if (event.results[i].isFinal) {
+              finalChunk += txt;
+            } else {
+              interimChunk += txt;
+            }
+          }
+
+          if (finalChunk && finalChunk !== committedInSession) {
+            committedInSession = finalChunk;
+            if (target === 'bless') {
+              state.customText = (state.customText ? state.customText + '，' : '') + finalChunk;
+              state.mode = 'custom';
+              document.getElementById('blessDisplay').textContent = '您說的是：「' + state.customText + '」';
+            } else {
+              state.verseRef = finalChunk;
+              state.mode = 'verse';
+              document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
+            }
+            renderPresetChips();
+            buildPrompt();
+          }
+
+          if (interimChunk) {
+            const previewEl = document.getElementById(target === 'bless' ? 'blessDisplay' : 'verseDisplay');
+            const base = target === 'bless' ? state.customText : state.verseRef;
+            previewEl.textContent = (base ? base + ' ' : '') + '（聽寫中：' + interimChunk + '）';
+          }
+        };
+
+        rec.onerror = (e) => {
+          if (e.error === 'no-speech' || e.error === 'aborted') return;
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            setStatus('⚠️ 請先允許瀏覽器使用麥克風權限。');
+            stopVoice('error');
+          }
+        };
+
+        rec.onend = () => {
+          if (!state.manualStop && state.listeningTarget === target) {
+            setTimeout(createAndStart, 250);
+          }
+        };
+
+        state.recognition = rec;
+        try {
+          rec.start();
+        } catch (_) {}
+      };
+
+      createAndStart();
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => pickNaturalVoice();
     }
 
     function copyPrompt() {
@@ -435,7 +596,9 @@
       document.getElementById('statusMsg').textContent = msg;
     }
 
-    renderChips();
+    renderSubjectChips();
+    renderStyleChips();
+    renderPresetChips();
     buildPrompt();
   </script>
 </body>
