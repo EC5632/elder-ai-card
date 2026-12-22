@@ -124,6 +124,22 @@
       font-weight: 700;
     }
 
+    .photo-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #F8FAFC;
+      border: 2px dashed var(--border);
+      text-align: center;
+    }
+    .photo-preview {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 12px;
+      margin-top: 10px;
+      display: none;
+    }
+
     .voice-box {
       margin-top: 12px;
       padding: 14px;
@@ -146,7 +162,7 @@
       color: var(--ink);
       font-family: inherit;
     }
-    textarea { min-height: 250px; }
+    textarea { min-height: 260px; }
 
     .status {
       margin-top: 10px;
@@ -182,7 +198,7 @@
         <ul>
           <li><strong>16:9 橫幅</strong>：適合放 LINE 群組橫幅海報。</li>
           <li><strong>9:16 直式</strong>：適合手機滿版卡片，上下留白協調。</li>
-          <li><strong>語音不中斷</strong>：長輩可慢慢講、停頓沒關係，說完再按一次「停止」；講錯可按「重說／清空」。</li>
+          <li><strong>人物／寵物合圖</strong>：先選「要加相片」，在這裡挑好相片確認後，到 Gemini 或 ChatGPT 也要<strong>先傳同一張相片</strong>，再貼上提示詞。</li>
           <li><strong>署名小字</strong>：可打字或用語音輸入名字（字數不限），卡片最下方會自動加上「XXX 祝福您」。</li>
         </ul>
       </div>
@@ -219,6 +235,37 @@
 
       <div style="margin-bottom:8px; color:var(--muted);">圖片風格（點一下）：</div>
       <div class="chip-list" id="styleChips"></div>
+
+      <!-- 是否加入人物／寵物相片 -->
+      <div style="margin-top:18px; padding-top:16px; border-top:2px dashed var(--border);">
+        <div style="margin-bottom:8px; color:var(--muted);">要不要加入自己的相片一起融入場景？</div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <button id="photo-mode-none" class="active" onclick="setIncludePhoto(false)">🚫 不加相片</button>
+          <button id="photo-mode-yes" onclick="setIncludePhoto(true)">📷 要加相片</button>
+        </div>
+
+        <div id="photoUploadPanel" style="display:none;">
+          <div style="margin-bottom:8px; color:var(--muted);">相片類型：</div>
+          <div class="chip-list" id="photoTypeChips" style="margin-bottom:12px;"></div>
+
+          <input
+            id="photoInput"
+            type="file"
+            accept="image/*"
+            style="display:none;"
+            onchange="onPhotoSelected(event)"
+          />
+          <div class="grid-2">
+            <button class="accent" onclick="document.getElementById('photoInput').click()">📷 從手機選相片</button>
+            <button onclick="clearPhoto()">🗑 清除這張相片</button>
+          </div>
+
+          <div class="photo-box">
+            <div id="photoStatus" style="font-size:18px; color:var(--muted);">尚未選擇相片（請按「從手機選相片」）</div>
+            <img id="photoPreview" class="photo-preview" alt="已選相片預覽" />
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 4. 選文字 / 語音祝福 / 語音查經文 -->
@@ -256,7 +303,7 @@
         <div id="verseDisplay" class="voice-box">尚未語音輸入經文出處</div>
       </div>
 
-      <!-- 署名小字（字數不限，支援打字與語音） -->
+      <!-- 署名小字 -->
       <div style="margin-top:20px; padding-top:16px; border-top:2px dashed var(--border);">
         <div style="margin-bottom:8px; color:var(--muted);">卡片最下方署名小字（XXX 祝福您，字數不限，可打字或用說的）：</div>
         <input
@@ -299,6 +346,7 @@
   <script>
     const SUBJECTS = ['花草', '風景', '鳥', '魚', '泡茶', '咖啡'];
     const STYLES = ['水墨畫', '水彩', '色鉛筆', '油畫', '手繪', '專業照片'];
+    const PHOTO_TYPES = ['人物相片', '寵物相片'];
 
     const PRESETS = {
       greeting: [
@@ -319,15 +367,94 @@
       ratio: '16:9',
       subject: SUBJECTS[0],
       style: STYLES[1],
+      includePhoto: false,
+      photoType: '人物相片',
+      photoName: '',
+      photoUrl: '',
       presetText: PRESETS.greeting[0],
       customText: '',
       mode: 'preset',
       verseRef: '',
       signerText: '',
-      listeningTarget: null, // 'bless' | 'verse' | 'signer' | null
+      listeningTarget: null,
       recognition: null,
       manualStop: false
     };
+
+    function renderChips(containerId, items, getActive, onSelect) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'chip' + (getActive(item) ? ' active' : '');
+        btn.textContent = item;
+        btn.onclick = () => onSelect(item);
+        container.appendChild(btn);
+      });
+    }
+
+    function renderSubjectChips() {
+      renderChips('subjectChips', SUBJECTS, s => state.subject === s, s => {
+        state.subject = s;
+        renderSubjectChips();
+        buildPrompt();
+      });
+    }
+
+    function renderStyleChips() {
+      renderChips('styleChips', STYLES, st => state.style === st, st => {
+        state.style = st;
+        renderStyleChips();
+        buildPrompt();
+      });
+    }
+
+    function renderPhotoChips() {
+      renderChips('photoTypeChips', PHOTO_TYPES, t => state.photoType === t, t => {
+        state.photoType = t;
+        renderPhotoChips();
+        buildPrompt();
+      });
+    }
+
+    function setIncludePhoto(include) {
+      state.includePhoto = include;
+      document.getElementById('photo-mode-none').classList.toggle('active', !include);
+      document.getElementById('photo-mode-yes').classList.toggle('active', include);
+      document.getElementById('photoUploadPanel').style.display = include ? 'block' : 'none';
+      if (!include) {
+        clearPhoto();
+      } else {
+        buildPrompt();
+      }
+    }
+
+    function onPhotoSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+      state.photoName = file.name;
+      state.photoUrl = URL.createObjectURL(file);
+
+      const img = document.getElementById('photoPreview');
+      img.src = state.photoUrl;
+      img.style.display = 'block';
+      document.getElementById('photoStatus').textContent = `已選${state.photoType}：${file.name}（將直接融入場景）`;
+      buildPrompt();
+    }
+
+    function clearPhoto() {
+      if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+      state.photoName = '';
+      state.photoUrl = '';
+      const input = document.getElementById('photoInput');
+      if (input) input.value = '';
+      const img = document.getElementById('photoPreview');
+      img.removeAttribute('src');
+      img.style.display = 'none';
+      document.getElementById('photoStatus').textContent = '尚未選擇相片（請按「從手機選相片」）';
+      buildPrompt();
+    }
 
     function formatSignerLine() {
       const s = (state.signerText || '').trim();
@@ -394,34 +521,6 @@
       buildPrompt();
     }
 
-    function renderChips(containerId, items, getActive, onSelect) {
-      const container = document.getElementById(containerId);
-      container.innerHTML = '';
-      items.forEach(item => {
-        const btn = document.createElement('button');
-        btn.className = 'chip' + (getActive(item) ? ' active' : '');
-        btn.textContent = item;
-        btn.onclick = () => onSelect(item);
-        container.appendChild(btn);
-      });
-    }
-
-    function renderSubjectChips() {
-      renderChips('subjectChips', SUBJECTS, s => state.subject === s, s => {
-        state.subject = s;
-        renderSubjectChips();
-        buildPrompt();
-      });
-    }
-
-    function renderStyleChips() {
-      renderChips('styleChips', STYLES, st => state.style === st, st => {
-        state.style = st;
-        renderStyleChips();
-        buildPrompt();
-      });
-    }
-
     function renderPresetChips() {
       const list = PRESETS[state.category] || [];
       renderChips(
@@ -437,6 +536,12 @@
       );
     }
 
+    function buildPhotoRule() {
+      if (!state.includePhoto) return '';
+      const fileHint = state.photoName ? `「${state.photoName}」` : '所選相片';
+      return `\n相片結合（請務必先在聊天室上傳${fileHint}）：保留該${state.photoType}的外貌與神韻特徵，套用${state.style}質感，並直接自然融入${state.subject}背景場景中，光影與筆觸統一、不突兀。`;
+    }
+
     function buildPrompt() {
       const isHorizontal = state.ratio === '16:9';
       const shapeDesc = isHorizontal
@@ -448,6 +553,7 @@
         : `${state.style}風格，主體為${state.subject}，色調溫潤雅緻、構圖自然平衡、呼吸感充足，畫面留出適度乾淨區塊`;
 
       const typoRule = '字體大小適中且符合卡片比例與美感，留白協調、行距舒服、主次分明，避免過度巨大或擠滿畫面，文字與背景對比清晰易讀。';
+      const photoRule = buildPhotoRule();
       const signerLine = formatSignerLine();
       const signerRule = signerLine
         ? `\n署名小字：在卡片文字（祝福語或經文）最下方多加一行較小的繁體中文署名：「${signerLine}」（字數不限、與主文保持適當距離與美感）。`
@@ -458,7 +564,7 @@
         const ref = state.verseRef || '（請先語音說出經文出處）';
         prompt =
 `請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容（若為口語數字或簡稱請自動對應正確書卷章節），然後幫我生成一張${shapeDesc}的經文祝福卡。
-畫風與題材：${styleDesc}。
+畫風與題材：${styleDesc}。${photoRule}
 排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}${signerRule}
 限制：繁體中文、無錯字、無亂碼、無多餘英文或浮水印。`;
       } else {
@@ -466,7 +572,7 @@
         const themeName = state.category === 'greeting' ? '早安祝福卡' : '勵志打氣卡';
         prompt =
 `請幫我生成一張${shapeDesc}的${themeName}。
-畫風與題材：${styleDesc}。
+畫風與題材：${styleDesc}。${photoRule}
 排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}${signerRule}
 限制：不裁切文字、無多餘雜字、無英文或浮水印。`;
       }
@@ -498,7 +604,7 @@
     }
 
     function speakCurrentGuide() {
-      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，想講什麼祝福或經文，直接對著麥克風說就好，最後也可以說出署名。');
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，決定要不要加人物或寵物相片，最後說出祝福或署名。');
     }
 
     function stopVoice(reason = 'done') {
@@ -603,7 +709,7 @@
               state.mode = 'verse';
               document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
             } else if (target === 'signer') {
-              state.signerText = (state.signerText ? state.signerText + '' : '') + finalChunk;
+              state.signerText = (state.signerText || '') + finalChunk;
               updateSignerUI();
             }
             buildPrompt();
@@ -652,7 +758,10 @@
       const ta = document.getElementById('promptOutput');
       ta.select();
       navigator.clipboard?.writeText(ta.value).catch(() => document.execCommand('copy'));
-      setStatus('✅ 複製好了！請打開 Gemini 或 ChatGPT，在輸入框按一下再貼上。');
+      const photoTip = state.includePhoto
+        ? `（別忘了在 AI 聊天室先上傳${state.photoName ? `「${state.photoName}」` : '你的相片'}）`
+        : '';
+      setStatus(`✅ 複製好了！${photoTip}請打開 Gemini 或 ChatGPT 貼上。`);
     }
 
     function openAiChoices() {
@@ -670,6 +779,7 @@
 
     renderSubjectChips();
     renderStyleChips();
+    renderPhotoChips();
     renderPresetChips();
     updateSignerUI();
     buildPrompt();
