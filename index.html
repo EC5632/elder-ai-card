@@ -57,7 +57,7 @@
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     @media (max-width: 540px) {
-      .grid-3 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr 1fr; }
     }
 
     button {
@@ -101,6 +101,7 @@
       font-size: 19px;
       padding: 10px 16px;
       border-radius: 14px;
+      text-align: left;
     }
 
     .ratio-preview-box {
@@ -209,7 +210,10 @@
       <div class="section-title">第 1 步：選圖卡主題</div>
       <div class="grid-3">
         <button id="cat-greeting" class="active" onclick="setCategory('greeting')">☀️ 早安圖</button>
+        <button id="cat-blessing" onclick="setCategory('blessing')">💐 祝福卡</button>
         <button id="cat-inspire" onclick="setCategory('inspire')">🌱 勵志圖</button>
+        <button id="cat-festival" onclick="setCategory('festival')">🏮 節慶祝福</button>
+        <button id="cat-birthday" onclick="setCategory('birthday')">🎂 生日卡</button>
         <button id="cat-verse" onclick="setCategory('verse')">📖 經文卡</button>
       </div>
     </div>
@@ -272,27 +276,25 @@
     <div class="section">
       <div class="section-title">第 4 步：決定要寫什麼字</div>
 
-      <div id="nonVerseBlock">
-        <div id="presetBlock">
-          <div style="margin-bottom:8px; color:var(--muted);">固定問候／節慶語（點一下就選好）：</div>
-          <div class="chip-list" id="presetChips"></div>
-        </div>
-
-        <div id="blessBlock" style="margin-top:16px;">
-          <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話，可停頓慢慢講）：</div>
-          <div class="grid-2">
-            <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 慢慢說祝福的話</button>
-            <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
-          </div>
-          <div style="margin-top:10px;">
-            <button class="small-btn" onclick="clearVoice('bless')">🔄 重說／清空祝福</button>
-          </div>
-          <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
-        </div>
+      <div id="presetBlock">
+        <div id="presetLabel" style="margin-bottom:8px; color:var(--muted);">精選句子（點一下就選好）：</div>
+        <div class="chip-list" id="presetChips"></div>
       </div>
 
-      <div id="verseBlock" style="display:none;">
-        <div style="margin-bottom:8px; color:var(--muted);">直接說出經文出處就好（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
+      <div id="blessBlock" style="margin-top:16px;">
+        <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話，可停頓慢慢講）：</div>
+        <div class="grid-2">
+          <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 慢慢說祝福的話</button>
+          <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="small-btn" onclick="clearVoice('bless')">🔄 重說／清空祝福</button>
+        </div>
+        <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
+      </div>
+
+      <div id="verseBlock" style="display:none; margin-top:16px;">
+        <div style="margin-bottom:8px; color:var(--muted);">或直接說出經文出處（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
         <div class="grid-2">
           <button id="btn-voice-verse" class="accent" onclick="startVoice('verse')">🎤 慢慢說經文出處</button>
           <button onclick="speakText(state.verseRef || '尚未說出經文出處')">🔊 念出處確認</button>
@@ -344,21 +346,67 @@
   </div>
 
   <script>
-    const SUBJECTS = ['花草', '風景', '鳥', '魚', '泡茶', '咖啡'];
-    const STYLES = ['水墨畫', '水彩', '色鉛筆', '油畫', '手繪', '專業照片'];
+    const SUBJECTS = ['花草', '花園', '森林', '風景', '山水', '鳥', '魚', '貓咪', '小狗', '泡茶', '咖啡', '蛋糕', '禮物'];
+    const STYLES = ['水墨畫', '水彩', '色鉛筆', '油畫', '手繪', '專業照片', '動漫', '吉卜力'];
     const PHOTO_TYPES = ['人物相片', '寵物相片'];
+
+    const THEME_NAMES = {
+      greeting: '早安祝福卡',
+      blessing: '祝福卡',
+      inspire: '勵志打氣卡',
+      festival: '節慶祝福卡',
+      birthday: '生日祝福卡',
+      verse: '經文祝福卡'
+    };
 
     const PRESETS = {
       greeting: [
         '早安！祝福您今天平安喜樂、順心如意。',
         '早安好友，多喝溫水，笑口常開！',
-        '祝您新春快樂、闔家平安！',
-        '中秋佳節愉快，月圓人團圓！'
+        '新的一天，願陽光與好心情陪伴您。',
+        '早安吉祥！凡事放寬心，健康最要緊。',
+        '早晨好，今天也要平安健康、事事順心。',
+        '早安！一杯熱茶、一份好心情，開啟美好一天。'
+      ],
+      blessing: [
+        '祝福您闔家平安、身體健康、萬事如意。',
+        '願您日日有好眠，時時有笑顏。',
+        '祝福您福慧雙增，喜樂常隨左右。',
+        '願好運與平安，永遠陪伴在您身邊。',
+        '祝福您心想事成，生活處處有驚喜。',
+        '願您身心安康，歲月靜好，平安順遂。'
       ],
       inspire: [
         '慢慢來，每一步都算數，今天也為自己加油！',
         '心情好，一切都好；把煩惱放下，把快樂留下。',
-        '您比想像中更堅強，今天也要好好照顧自己。'
+        '您比想像中更堅強，今天也要好好照顧自己。',
+        '每天進步一點點，生活就會越來越好。',
+        '轉個念頭，換個心情，處處都是好風景。',
+        '別灰心，雨後總會天晴，美好正在路上。'
+      ],
+      festival: [
+        '祝您新春快樂、闔家平安、好運連連！',
+        '元宵佳節愉快，祝您平安圓滿、幸福安康！',
+        '端午節安康！願您健康平安、順心如意。',
+        '祝您中秋佳節愉快，月圓人團圓！',
+        '聖誕節快樂！願平安、喜樂與溫暖常伴您左右。',
+        '冬至吃湯圓，祝您溫暖過冬、闔家平安！'
+      ],
+      birthday: [
+        '生日快樂！祝福您平安健康、笑口常開。',
+        '祝您生日快樂，願歲歲平安，天天開心！',
+        '又長一歲更精彩，祝您福壽康寧、萬事順心。',
+        '生日快樂！願您的每一天都充滿溫暖與愛。',
+        '祝福您生日快樂，心想事成，好運常相隨！',
+        '願您平安喜樂、健康長壽，生日快樂！'
+      ],
+      verse: [
+        '喜樂的心乃是良藥；憂傷的靈使骨枯乾。（箴言 17 章 22 節）',
+        '耶和華是我的牧者，我必不致缺乏。（詩篇 23 篇 1 節）',
+        '你要專心仰賴耶和華，不可倚靠自己的聰明。（箴言 3 章 5 節）',
+        '我靠著那加給我力量的，凡事都能做。（腓立比書 4 章 13 節）',
+        '應當一無掛慮，只要凡事藉著禱告、祈求和感謝，將你們所要的告訴神。（腓立比書 4 章 6 節）',
+        '你們要將一切的憂慮卸給神，因為他顧念你們。（彼得前書 5 章 7 節）'
       ]
     };
 
@@ -373,7 +421,7 @@
       photoUrl: '',
       presetText: PRESETS.greeting[0],
       customText: '',
-      mode: 'preset',
+      mode: 'preset', // 'preset' | 'custom' | 'verse-voice'
       verseRef: '',
       signerText: '',
       listeningTarget: null,
@@ -486,21 +534,25 @@
     function setCategory(cat) {
       stopVoice('switch');
       state.category = cat;
-      ['greeting', 'inspire', 'verse'].forEach(k => {
-        document.getElementById('cat-' + k).classList.toggle('active', k === cat);
+      Object.keys(THEME_NAMES).forEach(k => {
+        const el = document.getElementById('cat-' + k);
+        if (el) el.classList.toggle('active', k === cat);
       });
 
       const isVerse = cat === 'verse';
-      document.getElementById('nonVerseBlock').style.display = isVerse ? 'none' : 'block';
+      document.getElementById('presetLabel').textContent = isVerse
+        ? '精選和合本經文（點一下就選好）：'
+        : '精選祝福語（點一下就選好）：';
+      document.getElementById('blessBlock').style.display = isVerse ? 'none' : 'block';
       document.getElementById('verseBlock').style.display = isVerse ? 'block' : 'none';
 
+      state.presetText = PRESETS[cat][0];
       if (isVerse) {
-        state.mode = 'verse';
+        state.mode = state.verseRef ? 'verse-voice' : 'preset';
       } else {
-        state.presetText = PRESETS[cat][0];
         state.mode = state.customText ? 'custom' : 'preset';
-        renderPresetChips();
       }
+      renderPresetChips();
       buildPrompt();
     }
 
@@ -526,7 +578,7 @@
       renderChips(
         'presetChips',
         list,
-        text => state.mode !== 'custom' && state.presetText === text,
+        text => state.mode === 'preset' && state.presetText === text,
         text => {
           state.presetText = text;
           state.mode = 'preset';
@@ -548,9 +600,16 @@
         ? '16:9 橫幅卡片（適合 LINE 群組）'
         : '9:16 直式卡片（適合手機滿版）';
 
-      const styleDesc = state.style === '專業照片'
-        ? `專業實景攝影照片風格，主體為「${state.subject}」，具有豐富真實的場景感與環境氛圍、自然柔和光影與淺景深層次，構圖留出乾淨明亮且適合放文字的區域`
-        : `${state.style}風格，主體為${state.subject}，色調溫潤雅緻、構圖自然平衡、呼吸感充足，畫面留出適度乾淨區塊`;
+      let styleDesc = '';
+      if (state.style === '專業照片') {
+        styleDesc = `專業實景攝影照片風格，主體為「${state.subject}」，具有豐富真實的場景感與環境氛圍、自然柔和光影與淺景深層次，構圖留出乾淨明亮且適合放文字的區域`;
+      } else if (state.style === '吉卜力') {
+        styleDesc = `吉卜力動畫電影手繪背景風格，主體為「${state.subject}」，光影通透溫暖、色彩豐富療癒、細節細膩，構圖留出乾淨適合放文字的區塊`;
+      } else if (state.style === '動漫') {
+        styleDesc = `清新細緻的日系動漫插畫風格，主體為「${state.subject}」，線條流暢、色彩明亮柔和，畫面留出適度乾淨區塊`;
+      } else {
+        styleDesc = `${state.style}風格，主體為「${state.subject}」，色調溫潤雅緻、構圖自然平衡、呼吸感充足，畫面留出適度乾淨區塊`;
+      }
 
       const typoRule = '字體大小適中且符合卡片比例與美感，留白協調、行距舒服、主次分明，避免過度巨大或擠滿畫面，文字與背景對比清晰易讀。';
       const photoRule = buildPhotoRule();
@@ -560,21 +619,23 @@
         : '';
 
       let prompt = '';
-      if (state.category === 'verse') {
-        const ref = state.verseRef || '（請先語音說出經文出處）';
+      if (state.category === 'verse' && state.mode === 'verse-voice' && state.verseRef) {
+        const ref = state.verseRef;
         prompt =
 `請先幫我查詢「和合本聖經 ${ref}」的正確繁體中文經文內容（若為口語數字或簡稱請自動對應正確書卷章節），然後幫我生成一張${shapeDesc}的經文祝福卡。
 畫風與題材：${styleDesc}。${photoRule}
 排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}${signerRule}
 限制：繁體中文、無錯字、無亂碼、無多餘英文或浮水印。`;
       } else {
-        const text = state.mode === 'custom' && state.customText ? state.customText : state.presetText;
-        const themeName = state.category === 'greeting' ? '早安祝福卡' : '勵志打氣卡';
+        const text = (state.category !== 'verse' && state.mode === 'custom' && state.customText)
+          ? state.customText
+          : state.presetText;
+        const themeName = THEME_NAMES[state.category] || '祝福卡';
         prompt =
 `請幫我生成一張${shapeDesc}的${themeName}。
 畫風與題材：${styleDesc}。${photoRule}
 排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}${signerRule}
-限制：不裁切文字、無多餘雜字、無英文或浮水印。`;
+限制：繁體中文、不裁切文字、無錯字、無多餘雜字、無英文或浮水印。`;
       }
       document.getElementById('promptOutput').value = prompt;
     }
@@ -604,7 +665,7 @@
     }
 
     function speakCurrentGuide() {
-      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，決定要不要加人物或寵物相片，最後說出祝福或署名。');
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，決定要不要加人物或寵物相片，再點句子或用說的，最後也可以說出署名。');
     }
 
     function stopVoice(reason = 'done') {
@@ -616,7 +677,7 @@
       }
       updateVoiceButtons();
       if (reason === 'done') {
-        setStatus('✅ 錄好囉！可以按「念出處確認」檢查，或直接複製提示詞。');
+        setStatus('✅ 錄好囉！可以按「念給我聽／確認」檢查，或直接複製提示詞。');
       } else if (reason === 'cleared') {
         setStatus('已清空，想好再按麥克風說一次。');
       }
@@ -631,7 +692,9 @@
         renderPresetChips();
       } else if (target === 'verse') {
         state.verseRef = '';
+        state.mode = 'preset';
         document.getElementById('verseDisplay').textContent = '尚未語音輸入經文出處';
+        renderPresetChips();
       } else if (target === 'signer') {
         state.signerText = '';
         updateSignerUI();
@@ -706,8 +769,9 @@
               renderPresetChips();
             } else if (target === 'verse') {
               state.verseRef = (state.verseRef ? state.verseRef + ' ' : '') + finalChunk;
-              state.mode = 'verse';
+              state.mode = 'verse-voice';
               document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
+              renderPresetChips();
             } else if (target === 'signer') {
               state.signerText = (state.signerText || '') + finalChunk;
               updateSignerUI();
