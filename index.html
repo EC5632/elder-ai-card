@@ -434,7 +434,7 @@
       photoUrl: '',
       presetText: PRESETS.greeting[0],
       customText: '',
-      mode: 'preset', // 'preset' | 'custom' | 'verse-voice'
+      mode: 'preset',
       verseRef: '',
       signerText: '',
       listeningTarget: null,
@@ -445,9 +445,11 @@
 
     function renderChips(containerId, items, getActive, onSelect) {
       const container = document.getElementById(containerId);
+      if (!container) return;
       container.innerHTML = '';
       items.forEach(item => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'chip' + (getActive(item) ? ' active' : '');
         btn.textContent = item;
         btn.onclick = () => onSelect(item);
@@ -484,11 +486,8 @@
       document.getElementById('photo-mode-none').classList.toggle('active', !include);
       document.getElementById('photo-mode-yes').classList.toggle('active', include);
       document.getElementById('photoUploadPanel').style.display = include ? 'block' : 'none';
-      if (!include) {
-        clearPhoto();
-      } else {
-        buildPrompt();
-      }
+      if (!include) clearPhoto();
+      else buildPrompt();
     }
 
     function onPhotoSelected(event) {
@@ -512,29 +511,33 @@
       const input = document.getElementById('photoInput');
       if (input) input.value = '';
       const img = document.getElementById('photoPreview');
-      img.removeAttribute('src');
-      img.style.display = 'none';
-      document.getElementById('photoStatus').textContent = '尚未選擇相片（請按「從手機選相片」）';
+      if (img) {
+        img.removeAttribute('src');
+        img.style.display = 'none';
+      }
+      const status = document.getElementById('photoStatus');
+      if (status) status.textContent = '尚未選擇相片（請按「從手機選相片」）';
       buildPrompt();
     }
 
-    function updateBlessUI() {
+    function updateBlessUI(syncInputValue = true) {
       const input = document.getElementById('blessInput');
+      const countEl = document.getElementById('blessCount');
       const displayVal = state.interimBless
         ? (state.customText ? state.customText + ' ' : '') + state.interimBless
         : state.customText;
-      if (input && input.value !== displayVal) {
+      if (input && syncInputValue && input.value !== displayVal) {
         input.value = displayVal;
       }
       const len = (state.customText || '').trim().length;
-      document.getElementById('blessCount').textContent = `目前字數：${len} 字（字數不限）`;
+      if (countEl) countEl.textContent = `目前字數：${len} 字（字數不限）`;
     }
 
     function onBlessInput(val) {
       state.interimBless = '';
       state.customText = val;
       state.mode = val.trim() ? 'custom' : 'preset';
-      updateBlessUI();
+      updateBlessUI(false);
       renderPresetChips();
       buildPrompt();
     }
@@ -550,9 +553,10 @@
         input.value = state.signerText;
       }
       const line = formatSignerLine();
-      document.getElementById('signerPreview').textContent = line
-        ? `目前署名小字：${line}`
-        : '目前署名：未設定';
+      const preview = document.getElementById('signerPreview');
+      if (preview) {
+        preview.textContent = line ? `目前署名小字：${line}` : '目前署名：未設定';
+      }
     }
 
     function onSignerInput(val) {
@@ -672,10 +676,221 @@
 排版與文字：在畫面合適位置放入繁體中文：「${text}」。${typoRule}${signerRule}
 限制：繁體中文、不裁切文字、無錯字、無多餘雜字、無英文或浮水印。`;
       }
-      document.getElementById('promptOutput').value = prompt;
+      const out = document.getElementById('promptOutput');
+      if (out) out.value = prompt;
     }
 
     function pickNaturalVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
-      const zhVoices = voices.filter(v => /zh[-_]TW/i.test(v.lang
+      const zhVoices = voices.filter(v => /zh[-_]TW/i.test(v.lang));
+      if (!zhVoices.length) return null;
+      const preferred = zhVoices.find(v => /natural|online|premium|enhanced|hsiao|yu-shu/i.test(v.name));
+      return preferred || zhVoices[0];
+    }
+
+    function speakText(text, { natural = true } = {}) {
+      if (!('speechSynthesis' in window) || !text) return;
+      window.speechSynthesis.cancel();
+      const spoken = natural
+        ? text.replace(/！/g, '，').replace(/。/g, '。 ').replace(/；/g, '，')
+        : text;
+      const u = new SpeechSynthesisUtterance(spoken);
+      const voice = pickNaturalVoice();
+      if (voice) u.voice = voice;
+      u.lang = 'zh-TW';
+      u.rate = 0.96;
+      u.pitch = 1.02;
+      window.speechSynthesis.speak(u);
+    }
+
+    function speakCurrentGuide() {
+      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，決定要不要加人物或寵物相片，再點句子或按一下用說的，最後也可以說出署名。');
+    }
+
+    function stopVoice(reason = 'done') {
+      state.manualStop = true;
+      state.interimBless = '';
+      state.listeningTarget = null;
+      if (state.recognition) {
+        try { state.recognition.stop(); } catch (_) {}
+        state.recognition = null;
+      }
+      updateBlessUI(true);
+      updateVoiceButtons();
+      if (reason === 'done') setStatus('✅ 錄好囉！可以按「念給我聽／確認」檢查，或直接複製提示詞。');
+      else if (reason === 'cleared') setStatus('已清空，想好再打字或按一下用說的。');
+    }
+
+    function clearVoice(target) {
+      stopVoice('cleared');
+      if (target === 'bless') {
+        state.customText = '';
+        state.interimBless = '';
+        state.mode = 'preset';
+        updateBlessUI(true);
+        renderPresetChips();
+      } else if (target === 'verse') {
+        state.verseRef = '';
+        state.mode = 'preset';
+        document.getElementById('verseDisplay').textContent = '尚未語音輸入經文出處';
+        renderPresetChips();
+      } else if (target === 'signer') {
+        state.signerText = '';
+        updateSignerUI();
+      }
+      buildPrompt();
+    }
+
+    function updateVoiceButtons() {
+      const blessBtn = document.getElementById('btn-voice-bless');
+      const verseBtn = document.getElementById('btn-voice-verse');
+      const signerBtn = document.getElementById('btn-voice-signer');
+      if (blessBtn) {
+        blessBtn.textContent = state.listeningTarget === 'bless' ? '⏹ 說完了，按一下停止' : '🎤 按一下用說的';
+        blessBtn.classList.toggle('active', state.listeningTarget === 'bless');
+      }
+      if (verseBtn) {
+        verseBtn.textContent = state.listeningTarget === 'verse' ? '⏹ 說完了，按一下停止' : '🎤 按一下用說的';
+        verseBtn.classList.toggle('active', state.listeningTarget === 'verse');
+      }
+      if (signerBtn) {
+        signerBtn.textContent = state.listeningTarget === 'signer' ? '⏹ 說完了，按一下停止' : '🎤 按一下用說的';
+        signerBtn.classList.toggle('active', state.listeningTarget === 'signer');
+      }
+    }
+
+    function startVoice(target) {
+      if (state.listeningTarget === target) {
+        stopVoice('done');
+        return;
+      }
+      stopVoice('switch');
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('這台瀏覽器不支援語音辨識，請直接在框內打字或點選上方句子，或請志工協助。');
+        return;
+      }
+
+      state.listeningTarget = target;
+      state.manualStop = false;
+      updateVoiceButtons();
+      setStatus('🟢 正在聽您慢慢說…停頓不會中斷，說完再按一下停止。');
+
+      const createAndStart = () => {
+        if (state.manualStop || state.listeningTarget !== target) return;
+        const rec = new SpeechRecognition();
+        rec.lang = 'zh-TW';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        let committedInSession = '';
+
+        rec.onresult = (event) => {
+          let finalChunk = '';
+          let interimChunk = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const txt = event.results[i][0].transcript.trim();
+            if (event.results[i].isFinal) finalChunk += txt;
+            else interimChunk += txt;
+          }
+
+          if (finalChunk && finalChunk !== committedInSession) {
+            committedInSession = finalChunk;
+            state.interimBless = '';
+            if (target === 'bless') {
+              state.customText = (state.customText ? state.customText + '，' : '') + finalChunk;
+              state.mode = 'custom';
+              updateBlessUI(true);
+              renderPresetChips();
+            } else if (target === 'verse') {
+              state.verseRef = (state.verseRef ? state.verseRef + ' ' : '') + finalChunk;
+              state.mode = 'verse-voice';
+              document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
+              renderPresetChips();
+            } else if (target === 'signer') {
+              state.signerText = (state.signerText || '') + finalChunk;
+              updateSignerUI();
+            }
+            buildPrompt();
+          }
+
+          if (interimChunk) {
+            if (target === 'bless') {
+              state.interimBless = '（聽寫中：' + interimChunk + '）';
+              updateBlessUI(true);
+            } else if (target === 'signer') {
+              document.getElementById('signerPreview').textContent =
+                `聽寫中：${state.signerText}${interimChunk} 祝福您`;
+            } else {
+              const previewEl = document.getElementById('verseDisplay');
+              const base = state.verseRef;
+              previewEl.textContent = (base ? base + ' ' : '') + '（聽寫中：' + interimChunk + '）';
+            }
+          }
+        };
+
+        rec.onerror = (e) => {
+          if (e.error === 'no-speech' || e.error === 'aborted') return;
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            setStatus('⚠️ 請先允許瀏覽器使用麥克風權限。');
+            stopVoice('error');
+          }
+        };
+
+        rec.onend = () => {
+          if (!state.manualStop && state.listeningTarget === target) {
+            setTimeout(createAndStart, 250);
+          }
+        };
+
+        state.recognition = rec;
+        try { rec.start(); } catch (_) {}
+      };
+
+      createAndStart();
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => pickNaturalVoice();
+    }
+
+    function copyPrompt() {
+      const ta = document.getElementById('promptOutput');
+      ta.select();
+      navigator.clipboard?.writeText(ta.value).catch(() => document.execCommand('copy'));
+      const photoTip = state.includePhoto
+        ? `（別忘了在 AI 聊天室先上傳${state.photoName ? `「${state.photoName}」` : '你的相片'}）`
+        : '';
+      setStatus(`✅ 複製好了！${photoTip}請打開 Gemini 或 ChatGPT 貼上。`);
+    }
+
+    function openAiChoices() {
+      const box = document.getElementById('aiLinks');
+      box.style.display = box.style.display === 'none' ? 'grid' : 'none';
+    }
+
+    function toggleCheat() {
+      document.getElementById('cheatSheet').classList.toggle('show');
+    }
+
+    function setStatus(msg) {
+      document.getElementById('statusMsg').textContent = msg;
+    }
+
+    function initApp() {
+      try { renderSubjectChips(); } catch (e) { console.error(e); }
+      try { renderStyleChips(); } catch (e) { console.error(e); }
+      try { renderPhotoChips(); } catch (e) { console.error(e); }
+      try { renderPresetChips(); } catch (e) { console.error(e); }
+      try { updateBlessUI(true); } catch (e) { console.error(e); }
+      try { updateSignerUI(); } catch (e) { console.error(e); }
+      try { buildPrompt(); } catch (e) { console.error(e); }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
