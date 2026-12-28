@@ -163,7 +163,14 @@
       color: var(--ink);
       font-family: inherit;
     }
-    textarea { min-height: 260px; }
+    textarea.bless-input {
+      min-height: 120px;
+      margin-top: 12px;
+      background: #FFFBEB;
+      border-color: var(--accent);
+      resize: vertical;
+    }
+    textarea.prompt-output { min-height: 260px; }
 
     .status {
       margin-top: 10px;
@@ -282,21 +289,27 @@
       </div>
 
       <div id="blessBlock" style="margin-top:16px;">
-        <div style="margin-bottom:8px; color:var(--muted);">或用說的（自己想祝福／鼓勵的話，可停頓慢慢講）：</div>
+        <div style="margin-bottom:8px; color:var(--muted);">自訂祝福／鼓勵的話（字數不限，可打字或按一下用說的，停頓不會中斷）：</div>
         <div class="grid-2">
-          <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 慢慢說祝福的話</button>
-          <button onclick="speakText(state.customText || '目前還沒有錄到祝福的話')">🔊 念給我聽</button>
+          <button id="btn-voice-bless" class="accent" onclick="startVoice('bless')">🎤 按一下用說的</button>
+          <button onclick="speakText(state.customText || '目前還沒有輸入祝福的話')">🔊 念給我聽</button>
         </div>
-        <div style="margin-top:10px;">
+        <textarea
+          id="blessInput"
+          class="bless-input"
+          placeholder="在這裡打字，或按「按一下用說的」（字數不限）…"
+          oninput="onBlessInput(this.value)"
+        ></textarea>
+        <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
           <button class="small-btn" onclick="clearVoice('bless')">🔄 重說／清空祝福</button>
+          <div id="blessCount" style="font-size:18px; color:var(--muted);">目前字數：0 字</div>
         </div>
-        <div id="blessDisplay" class="voice-box">尚未語音輸入祝福語</div>
       </div>
 
       <div id="verseBlock" style="display:none; margin-top:16px;">
         <div style="margin-bottom:8px; color:var(--muted);">或直接說出經文出處（例如：箴言 3 章 5 節、詩篇 23 篇 1 節），交由 AI 自動查和合本經文：</div>
         <div class="grid-2">
-          <button id="btn-voice-verse" class="accent" onclick="startVoice('verse')">🎤 慢慢說經文出處</button>
+          <button id="btn-voice-verse" class="accent" onclick="startVoice('verse')">🎤 按一下用說的</button>
           <button onclick="speakText(state.verseRef || '尚未說出經文出處')">🔊 念出處確認</button>
         </div>
         <div style="margin-top:10px;">
@@ -315,7 +328,7 @@
           oninput="onSignerInput(this.value)"
         />
         <div class="grid-2" style="margin-top:10px;">
-          <button id="btn-voice-signer" class="accent" onclick="startVoice('signer')">🎤 慢慢說署名</button>
+          <button id="btn-voice-signer" class="accent" onclick="startVoice('signer')">🎤 按一下用說的</button>
           <button onclick="speakSigner()">🔊 念署名確認</button>
         </div>
         <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -328,7 +341,7 @@
     <!-- 5. 產出提示詞與一鍵複製 -->
     <div class="section">
       <div class="section-title">第 5 步：複製並貼到 AI 生圖</div>
-      <textarea id="promptOutput" readonly></textarea>
+      <textarea id="promptOutput" class="prompt-output" readonly></textarea>
       <div class="grid-2" style="margin-top:12px;">
         <button class="success" id="copyBtn" onclick="copyPrompt()">📋 一鍵複製提示詞</button>
         <button class="active" onclick="openAiChoices()">🚀 打開 Gemini / ChatGPT</button>
@@ -426,7 +439,8 @@
       signerText: '',
       listeningTarget: null,
       recognition: null,
-      manualStop: false
+      manualStop: false,
+      interimBless: ''
     };
 
     function renderChips(containerId, items, getActive, onSelect) {
@@ -504,6 +518,27 @@
       buildPrompt();
     }
 
+    function updateBlessUI() {
+      const input = document.getElementById('blessInput');
+      const displayVal = state.interimBless
+        ? (state.customText ? state.customText + ' ' : '') + state.interimBless
+        : state.customText;
+      if (input && input.value !== displayVal) {
+        input.value = displayVal;
+      }
+      const len = (state.customText || '').trim().length;
+      document.getElementById('blessCount').textContent = `目前字數：${len} 字（字數不限）`;
+    }
+
+    function onBlessInput(val) {
+      state.interimBless = '';
+      state.customText = val;
+      state.mode = val.trim() ? 'custom' : 'preset';
+      updateBlessUI();
+      renderPresetChips();
+      buildPrompt();
+    }
+
     function formatSignerLine() {
       const s = (state.signerText || '').trim();
       return s ? `${s} 祝福您` : '';
@@ -550,7 +585,7 @@
       if (isVerse) {
         state.mode = state.verseRef ? 'verse-voice' : 'preset';
       } else {
-        state.mode = state.customText ? 'custom' : 'preset';
+        state.mode = state.customText.trim() ? 'custom' : 'preset';
       }
       renderPresetChips();
       buildPrompt();
@@ -627,8 +662,8 @@
 排版與文字：將查到的「${ref}」經文置中呈現，下方以較小字標註「${ref}」。${typoRule}${signerRule}
 限制：繁體中文、無錯字、無亂碼、無多餘英文或浮水印。`;
       } else {
-        const text = (state.category !== 'verse' && state.mode === 'custom' && state.customText)
-          ? state.customText
+        const text = (state.category !== 'verse' && state.mode === 'custom' && state.customText.trim())
+          ? state.customText.trim()
           : state.presetText;
         const themeName = THEME_NAMES[state.category] || '祝福卡';
         prompt =
@@ -643,210 +678,4 @@
     function pickNaturalVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
-      const zhVoices = voices.filter(v => /zh[-_]TW/i.test(v.lang));
-      if (!zhVoices.length) return null;
-      const preferred = zhVoices.find(v => /natural|online|premium|enhanced|hsiao|yu-shu/i.test(v.name));
-      return preferred || zhVoices[0];
-    }
-
-    function speakText(text, { natural = true } = {}) {
-      if (!('speechSynthesis' in window) || !text) return;
-      window.speechSynthesis.cancel();
-      const spoken = natural
-        ? text.replace(/！/g, '，').replace(/。/g, '。 ').replace(/；/g, '，')
-        : text;
-      const u = new SpeechSynthesisUtterance(spoken);
-      const voice = pickNaturalVoice();
-      if (voice) u.voice = voice;
-      u.lang = 'zh-TW';
-      u.rate = 0.96;
-      u.pitch = 1.02;
-      window.speechSynthesis.speak(u);
-    }
-
-    function speakCurrentGuide() {
-      speakText('來，我們慢慢做。先挑個喜歡的圖跟風格，決定要不要加人物或寵物相片，再點句子或用說的，最後也可以說出署名。');
-    }
-
-    function stopVoice(reason = 'done') {
-      state.manualStop = true;
-      state.listeningTarget = null;
-      if (state.recognition) {
-        try { state.recognition.stop(); } catch (_) {}
-        state.recognition = null;
-      }
-      updateVoiceButtons();
-      if (reason === 'done') {
-        setStatus('✅ 錄好囉！可以按「念給我聽／確認」檢查，或直接複製提示詞。');
-      } else if (reason === 'cleared') {
-        setStatus('已清空，想好再按麥克風說一次。');
-      }
-    }
-
-    function clearVoice(target) {
-      stopVoice('cleared');
-      if (target === 'bless') {
-        state.customText = '';
-        state.mode = 'preset';
-        document.getElementById('blessDisplay').textContent = '尚未語音輸入祝福語';
-        renderPresetChips();
-      } else if (target === 'verse') {
-        state.verseRef = '';
-        state.mode = 'preset';
-        document.getElementById('verseDisplay').textContent = '尚未語音輸入經文出處';
-        renderPresetChips();
-      } else if (target === 'signer') {
-        state.signerText = '';
-        updateSignerUI();
-      }
-      buildPrompt();
-    }
-
-    function updateVoiceButtons() {
-      const blessBtn = document.getElementById('btn-voice-bless');
-      const verseBtn = document.getElementById('btn-voice-verse');
-      const signerBtn = document.getElementById('btn-voice-signer');
-      if (blessBtn) {
-        blessBtn.textContent = state.listeningTarget === 'bless' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說祝福的話';
-        blessBtn.classList.toggle('active', state.listeningTarget === 'bless');
-      }
-      if (verseBtn) {
-        verseBtn.textContent = state.listeningTarget === 'verse' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說經文出處';
-        verseBtn.classList.toggle('active', state.listeningTarget === 'verse');
-      }
-      if (signerBtn) {
-        signerBtn.textContent = state.listeningTarget === 'signer' ? '⏹ 說完了，按這裡停止' : '🎤 慢慢說署名';
-        signerBtn.classList.toggle('active', state.listeningTarget === 'signer');
-      }
-    }
-
-    function startVoice(target) {
-      if (state.listeningTarget === target) {
-        stopVoice('done');
-        return;
-      }
-      stopVoice('switch');
-
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        alert('這台瀏覽器不支援語音辨識，請改用打字或上方內建句子，或請志工協助。');
-        return;
-      }
-
-      state.listeningTarget = target;
-      state.manualStop = false;
-      updateVoiceButtons();
-      setStatus('🟢 正在聽您慢慢說…停頓不會中斷，說完再按一次停止。');
-
-      const createAndStart = () => {
-        if (state.manualStop || state.listeningTarget !== target) return;
-        const rec = new SpeechRecognition();
-        rec.lang = 'zh-TW';
-        rec.continuous = true;
-        rec.interimResults = true;
-        rec.maxAlternatives = 1;
-
-        let committedInSession = '';
-
-        rec.onresult = (event) => {
-          let finalChunk = '';
-          let interimChunk = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const txt = event.results[i][0].transcript.trim();
-            if (event.results[i].isFinal) {
-              finalChunk += txt;
-            } else {
-              interimChunk += txt;
-            }
-          }
-
-          if (finalChunk && finalChunk !== committedInSession) {
-            committedInSession = finalChunk;
-            if (target === 'bless') {
-              state.customText = (state.customText ? state.customText + '，' : '') + finalChunk;
-              state.mode = 'custom';
-              document.getElementById('blessDisplay').textContent = '您說的是：「' + state.customText + '」';
-              renderPresetChips();
-            } else if (target === 'verse') {
-              state.verseRef = (state.verseRef ? state.verseRef + ' ' : '') + finalChunk;
-              state.mode = 'verse-voice';
-              document.getElementById('verseDisplay').textContent = '您說的出處：' + state.verseRef;
-              renderPresetChips();
-            } else if (target === 'signer') {
-              state.signerText = (state.signerText || '') + finalChunk;
-              updateSignerUI();
-            }
-            buildPrompt();
-          }
-
-          if (interimChunk) {
-            if (target === 'signer') {
-              document.getElementById('signerPreview').textContent =
-                `聽寫中：${state.signerText}${interimChunk} 祝福您`;
-            } else {
-              const previewEl = document.getElementById(target === 'bless' ? 'blessDisplay' : 'verseDisplay');
-              const base = target === 'bless' ? state.customText : state.verseRef;
-              previewEl.textContent = (base ? base + ' ' : '') + '（聽寫中：' + interimChunk + '）';
-            }
-          }
-        };
-
-        rec.onerror = (e) => {
-          if (e.error === 'no-speech' || e.error === 'aborted') return;
-          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-            setStatus('⚠️ 請先允許瀏覽器使用麥克風權限。');
-            stopVoice('error');
-          }
-        };
-
-        rec.onend = () => {
-          if (!state.manualStop && state.listeningTarget === target) {
-            setTimeout(createAndStart, 250);
-          }
-        };
-
-        state.recognition = rec;
-        try {
-          rec.start();
-        } catch (_) {}
-      };
-
-      createAndStart();
-    }
-
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.onvoiceschanged = () => pickNaturalVoice();
-    }
-
-    function copyPrompt() {
-      const ta = document.getElementById('promptOutput');
-      ta.select();
-      navigator.clipboard?.writeText(ta.value).catch(() => document.execCommand('copy'));
-      const photoTip = state.includePhoto
-        ? `（別忘了在 AI 聊天室先上傳${state.photoName ? `「${state.photoName}」` : '你的相片'}）`
-        : '';
-      setStatus(`✅ 複製好了！${photoTip}請打開 Gemini 或 ChatGPT 貼上。`);
-    }
-
-    function openAiChoices() {
-      const box = document.getElementById('aiLinks');
-      box.style.display = box.style.display === 'none' ? 'grid' : 'none';
-    }
-
-    function toggleCheat() {
-      document.getElementById('cheatSheet').classList.toggle('show');
-    }
-
-    function setStatus(msg) {
-      document.getElementById('statusMsg').textContent = msg;
-    }
-
-    renderSubjectChips();
-    renderStyleChips();
-    renderPhotoChips();
-    renderPresetChips();
-    updateSignerUI();
-    buildPrompt();
-  </script>
-</body>
-</html>
+      const zhVoices = voices.filter(v => /zh[-_]TW/i.test(v.lang
